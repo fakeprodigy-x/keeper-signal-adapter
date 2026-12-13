@@ -1,4 +1,4 @@
-# Keeper Signal Adapter (noyola-cloud/keeper-signal-adapter)
+# Keeper Signal Adapter (fakeprodigy-x/keeper-signal-adapter)
 
 Autonomous Python client for **Noyola Cloud Systems Keeper Signal API** — real-time Base and Arbitrum DeFi liquidation telemetry (`hf:alerts`), Morpho Blue / Beefy yield harvest triggers, and DeSec anomaly alerts over Server-Sent Events (SSE).
 
