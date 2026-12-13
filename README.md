@@ -18,7 +18,7 @@ Autonomous Python client for **Noyola Cloud Systems — Hybrid Keeper Signal API
 | `GET /v1/demo` | Free | Public sample signal preview |
 | `GET /v1/billing/plans` | Free | Active Base USDC tiers (49 USDC Starter / 149 USDC Pro) |
 | `POST /v1/billing/provision/usdc` | `{"tx_hash", "owner"}` | Provisions an API key from a Base USDC transfer |
-| `GET /v1/signals/latest` | API Key | Latest scored Base & Arbitrum keeper signals |
+| `GET /v1/signals/latest` | `X-API-Key` header | Latest scored signals (`?limit=20&chain_id=8453&min_score=60`) |
 | `GET /v1/signals/{chain_id}/{address}` | API Key | Targeted signal lookup by chain and contract/account |
 | `POST /v1/webhooks` | API Key | Push webhook delivery (`url`, `min_risk_score`, `chain_ids`) |
 

@@ -11,6 +11,8 @@ API_BASE_URL = os.getenv("SIGNAL_API_URL", "https://46-38-234-216.sslip.io").rst
 BASE_RPC_URL = os.getenv("BASE_RPC_URL", "https://mainnet.base.org")
 PLAN_TIER = os.getenv("SIGNAL_PLAN_TIER", "pro").lower()
 POLL_INTERVAL = float(os.getenv("SIGNAL_POLL_INTERVAL", "2.0"))
+CHAIN_ID_FILTER = os.getenv("SIGNAL_CHAIN_ID", "").strip()
+MIN_SCORE_FILTER = int(os.getenv("SIGNAL_MIN_SCORE", "1"))
 KEY_CACHE_PATH = Path(os.getenv("SIGNAL_KEY_CACHE", Path.home() / ".keeper_signal_key.json"))
 
 ERC20_ABI = [
@@ -88,10 +90,13 @@ def poll_signals(on_event: Callable[[dict], None]) -> None:
                 raise RuntimeError("Set SIGNAL_API_KEY or BOT_PRIVATE_KEY (with Base USDC) to auto-subscribe.")
             api_key = auto_subscribe(private_key, PLAN_TIER)
 
-        headers = {"Authorization": f"Bearer {api_key}", "X-API-Key": api_key}
+        headers = {"X-API-Key": api_key}
+        params = {"limit": 20, "min_score": MIN_SCORE_FILTER}
+        if CHAIN_ID_FILTER:
+            params["chain_id"] = int(CHAIN_ID_FILTER)
         try:
             with httpx.Client(timeout=15.0) as client:
-                resp = client.get(f"{API_BASE_URL}/v1/signals/latest", headers=headers)
+                resp = client.get(f"{API_BASE_URL}/v1/signals/latest", headers=headers, params=params)
                 if resp.status_code in (401, 402, 403):
                     KEY_CACHE_PATH.unlink(missing_ok=True)
                     continue
