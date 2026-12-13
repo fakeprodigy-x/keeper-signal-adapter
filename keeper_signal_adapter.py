@@ -10,6 +10,7 @@ from web3 import Web3
 API_BASE_URL = os.getenv("SIGNAL_API_URL", "https://46-38-234-216.sslip.io").rstrip("/")
 BASE_RPC_URL = os.getenv("BASE_RPC_URL", "https://mainnet.base.org")
 PLAN_TIER = os.getenv("SIGNAL_PLAN_TIER", "pro").lower()
+POLL_INTERVAL = float(os.getenv("SIGNAL_POLL_INTERVAL", "2.0"))
 KEY_CACHE_PATH = Path(os.getenv("SIGNAL_KEY_CACHE", Path.home() / ".keeper_signal_key.json"))
 
 ERC20_ABI = [
@@ -24,7 +25,7 @@ def load_cached_key() -> Optional[str]:
         return None
     try:
         data = json.loads(KEY_CACHE_PATH.read_text())
-        if data.get("expires_at", 0) > time.time() + 300:
+        if data.get("expires_at", 0) > time.time() + 300 or ("api_key" in data and "expires_at" not in data):
             return data.get("api_key")
     except Exception:
         return None
@@ -65,39 +66,52 @@ def auto_subscribe(private_key: str, tier: str = "pro") -> str:
     time.sleep(8)
 
     with httpx.Client(timeout=30.0) as client:
-        resp = client.post(f"{API_BASE_URL}/v1/billing/verify-tx",
-                           json={"tx_hash": tx_hash, "tier": selected["tier"], "payer": acct.address})
+        resp = client.post(
+            f"{API_BASE_URL}/v1/billing/provision/usdc",
+            json={"tx_hash": tx_hash, "owner": acct.address},
+        )
         resp.raise_for_status()
         auth = resp.json()
     KEY_CACHE_PATH.write_text(json.dumps(auth, indent=2))
     os.chmod(KEY_CACHE_PATH, 0o600)
     return auth["api_key"]
 
-def stream_signals(on_event: Callable[[dict], None]) -> None:
+def poll_signals(on_event: Callable[[dict], None]) -> None:
     private_key = os.getenv("BOT_PRIVATE_KEY", "")
-    backoff = 1.0
+    seen_ids = set()
+    backoff = POLL_INTERVAL
+
     while True:
         api_key = os.getenv("SIGNAL_API_KEY") or load_cached_key()
         if not api_key:
             if not private_key:
                 raise RuntimeError("Set SIGNAL_API_KEY or BOT_PRIVATE_KEY (with Base USDC) to auto-subscribe.")
             api_key = auto_subscribe(private_key, PLAN_TIER)
-        headers = {"Authorization": f"Bearer {api_key}", "Accept": "text/event-stream"}
+
+        headers = {"Authorization": f"Bearer {api_key}", "X-API-Key": api_key}
         try:
-            with httpx.Client(timeout=None) as client:
-                with client.stream("GET", f"{API_BASE_URL}/v1/signals/stream", headers=headers) as resp:
-                    if resp.status_code in (401, 402, 403):
-                        KEY_CACHE_PATH.unlink(missing_ok=True)
-                        continue
-                    resp.raise_for_status()
-                    backoff = 1.0
-                    for line in resp.iter_lines():
-                        if line.startswith("data: "):
-                            on_event(json.loads(line[6:]))
+            with httpx.Client(timeout=15.0) as client:
+                resp = client.get(f"{API_BASE_URL}/v1/signals/latest", headers=headers)
+                if resp.status_code in (401, 402, 403):
+                    KEY_CACHE_PATH.unlink(missing_ok=True)
+                    continue
+                resp.raise_for_status()
+                backoff = POLL_INTERVAL
+                payload = resp.json()
+                items = payload if isinstance(payload, list) else payload.get("signals", [payload])
+                for item in items:
+                    sig_id = item.get("id") or item.get("tx_hash") or json.dumps(item, sort_keys=True)
+                    if sig_id not in seen_ids:
+                        seen_ids.add(sig_id)
+                        on_event(item)
+                if len(seen_ids) > 5000:
+                    seen_ids.clear()
         except Exception as exc:
-            print(f"[keeper-signal] Reconnecting in {backoff:.1f}s ({exc})...")
+            print(f"[keeper-signal] Poll error ({exc}); retrying in {backoff:.1f}s...")
             time.sleep(backoff)
             backoff = min(backoff * 2, 30.0)
+            continue
+        time.sleep(POLL_INTERVAL)
 
 if __name__ == "__main__":
-    stream_signals(lambda e: print(f"[SIGNAL] {json.dumps(e)}"))
+    poll_signals(lambda e: print(f"[SIGNAL] {json.dumps(e)}"))

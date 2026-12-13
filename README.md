@@ -1,25 +1,26 @@
 # Keeper Signal Adapter (fakeprodigy-x/keeper-signal-adapter)
 
-Autonomous Python client for **Noyola Cloud Systems Keeper Signal API** — real-time Base and Arbitrum DeFi liquidation telemetry (`hf:alerts`), Morpho Blue / Beefy yield harvest triggers, and DeSec anomaly alerts over Server-Sent Events (SSE).
+Autonomous Python client for **Noyola Cloud Systems — Hybrid Keeper Signal API** — real-time Base (8453) and Arbitrum (42161) DeFi liquidation telemetry (`hf:alerts`), Morpho Blue / Beefy yield harvest triggers, and DeSec anomaly alerts.
 
 ## Quickstart
 
     pip install -r requirements.txt
-    curl -s https://46-38-234-216.sslip.io/v1/signals/delayed | jq .
+    curl -s https://46-38-234-216.sslip.io/v1/demo | jq .
     export BOT_PRIVATE_KEY="0x..."
-    export SIGNAL_PLAN_TIER="pro"
+    export SIGNAL_PLAN_TIER="pro"          # "starter" (49 USDC / 60 RPM) or "pro" (149 USDC / 240 RPM)
     export BASE_RPC_URL="https://mainnet.base.org"
     python3 keeper_signal_adapter.py
 
-## Endpoints
+## Live Endpoints
 
 | Endpoint | Auth / Payment | Description |
 | :--- | :--- | :--- |
-| `GET /v1/signals/delayed` | Free | 30-second delayed JSON preview feed |
+| `GET /v1/demo` | Free | Public sample signal preview |
 | `GET /v1/billing/plans` | Free | Active Base USDC tiers (49 USDC Starter / 149 USDC Pro) |
-| `POST /v1/billing/verify-tx` | Base USDC Tx Hash | Mints a 30-day API key after 3+ Base confirmations |
-| `GET /v1/signals/stream` | `Bearer <api_key>` | Real-time SSE signal stream |
-| `GET /v1/signals/instant` | x402 (0.05 Base USDC) | Pay-per-call HTTP 402 endpoint for AI agents |
+| `POST /v1/billing/provision/usdc` | `{"tx_hash", "owner"}` | Provisions an API key from a Base USDC transfer |
+| `GET /v1/signals/latest` | API Key | Latest scored Base & Arbitrum keeper signals |
+| `GET /v1/signals/{chain_id}/{address}` | API Key | Targeted signal lookup by chain and contract/account |
+| `POST /v1/webhooks` | API Key | Push webhook delivery (`url`, `min_risk_score`, `chain_ids`) |
 
 ## Terms of Use & Disclaimer
 
