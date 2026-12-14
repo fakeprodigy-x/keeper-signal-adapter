@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "dual-rail-hybrid-signals": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@x402/mcp-proxy",
+        "--url",
+        "https://46-38-234-216.sslip.io/x402/mcp",
+        "--network",
+        "eip155:8453",
+        "--max-payment-usdc",
+        "1.00"
+      ],
+      "env": {
+        "EVM_PRIVATE_KEY": "${AGENT_BASE_WALLET_KEY}"
+      }
+    }
+  }
+}
