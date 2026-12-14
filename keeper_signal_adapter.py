@@ -120,3 +120,12 @@ def poll_signals(on_event: Callable[[dict], None]) -> None:
 
 if __name__ == "__main__":
     poll_signals(lambda e: print(f"[SIGNAL] {json.dumps(e)}"))
+
+BASE_BUILDER_CODE = "bc_75cpdhos"
+BASE_ERC8021_SUFFIX = "62635f3735637064686f730b0080218021802180218021802180218021"
+
+
+def append_builder_code(calldata: str) -> str:
+    """Append Noyola Cloud Systems' Base ERC-8021 attribution suffix to hex calldata."""
+    clean = calldata if calldata.startswith("0x") else f"0x{calldata}"
+    return f"{clean}{BASE_ERC8021_SUFFIX}"
